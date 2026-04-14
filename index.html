@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="description" content="NG Stride step counter PWA" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon-192.png" />
+  <title>NG Stride</title>
+  <style>
+    :root{
+      --bg:#050816;
+      --bg2:#0b1220;
+      --card:#111827;
+      --card2:#0f172a;
+      --line:#1f2937;
+      --text:#f9fafb;
+      --muted:#9ca3af;
+      --green:#22c55e;
+      --blue:#38bdf8;
+      --red:#ef4444;
+      --amber:#f59e0b;
+      --shadow:0 16px 40px rgba(0,0,0,.35);
+      --radius:24px;
+    }
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    body{
+      margin:0;
+      font-family:Arial, Helvetica, sans-serif;
+      min-height:100vh;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(56,189,248,.15), transparent 20%),
+        radial-gradient(circle at 90% 0%, rgba(34,197,94,.12), transparent 20%),
+        linear-gradient(180deg, var(--bg), var(--bg2));
+      color:var(--text);
+      display:flex;
+      justify-content:center;
+      padding:18px;
+    }
+    .app{
+      width:100%;
+      max-width:440px;
+      padding-bottom:24px;
+    }
+    .header{
+      display:flex;
+      align-items:center;
+      gap:14px;
+      padding:12px 4px 18px;
+    }
+    .logo{
+      width:58px;height:58px;border-radius:18px;
+      background:linear-gradient(180deg,#121a2c,#0d1424);
+      border:1px solid #243041;
+      display:grid;place-items:center;
+      box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+    .logo img{width:100%;height:100%;object-fit:cover}
+    .brand h1{margin:0;font-size:28px}
+    .brand .sub{margin-top:4px;color:var(--muted);font-size:14px}
+    .card{
+      background:linear-gradient(180deg, rgba(17,24,39,.95), rgba(12,18,32,.95));
+      border:1px solid var(--line);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+    }
+    .hero{padding:20px;margin-bottom:14px}
+    .tiny{font-size:13px;color:var(--muted)}
+    .steps{font-size:60px;font-weight:700;line-height:1;margin:8px 0 14px}
+    .progress-meta{
+      display:flex;justify-content:space-between;gap:10px;
+      font-size:13px;color:var(--muted);margin-bottom:8px
+    }
+    .progress{
+      height:14px;background:#0a1020;border-radius:999px;overflow:hidden;border:1px solid #1d2638
+    }
+    .bar{
+      height:100%;width:0%;
+      background:linear-gradient(90deg,var(--green),#86efac);
+      border-radius:999px;transition:width .25s ease
+    }
+    .grid{
+      display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px
+    }
+    .metric{padding:16px 10px;text-align:center}
+    .metric .k{font-size:12px;color:var(--muted);margin-bottom:6px}
+    .metric .v{font-size:20px;font-weight:700}
+    .controls{display:grid;gap:10px;margin-bottom:14px}
+    button{
+      width:100%;border:none;border-radius:18px;padding:15px 16px;
+      color:white;font-size:15px;font-weight:700;cursor:pointer
+    }
+    .start{background:linear-gradient(90deg,var(--green),#16a34a)}
+    .stop{background:linear-gradient(90deg,var(--amber),#d97706)}
+    .manual{background:linear-gradient(90deg,var(--blue),#2563eb)}
+    .reset{background:linear-gradient(90deg,var(--red),#dc2626)}
+    .install{background:linear-gradient(90deg,#8b5cf6,#6d28d9)}
+    .section{padding:16px;margin-bottom:14px}
+    .section h2{margin:0 0 14px;font-size:18px}
+    .row{margin-bottom:12px}
+    label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+    input{
+      width:100%;padding:12px 14px;border-radius:14px;border:1px solid #253043;
+      background:#0a1020;color:var(--text);font-size:15px
+    }
+    .status{
+      margin-top:10px;padding:12px 14px;border-radius:16px;background:#0a1020;border:1px solid #1f2937;
+      font-size:13px;color:#d1d5db;line-height:1.5
+    }
+    .history-list{display:grid;gap:10px}
+    .history-item{
+      display:flex;justify-content:space-between;gap:10px;align-items:center;
+      background:#0a1020;border:1px solid #1f2937;padding:12px 14px;border-radius:16px
+    }
+    .day{font-size:14px}
+    .day small{display:block;color:var(--muted);margin-top:2px}
+    .value{font-weight:700}
+    canvas{
+      width:100%;height:220px;background:#0a1020;border:1px solid #1f2937;border-radius:18px;
+      display:block
+    }
+    .footer{font-size:12px;color:var(--muted);padding:2px 4px 0;line-height:1.5}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="logo"><img src="icon-192.png" alt="NG Stride logo"></div>
+      <div class="brand">
+        <h1>NG Stride</h1>
+        <div class="sub" id="todayLabel">Today</div>
+      </div>
+    </div>
+
+    <div class="card hero">
+      <div class="tiny">Today's steps</div>
+      <div class="steps" id="steps">0</div>
+      <div class="progress-meta">
+        <span id="goalText">Goal: 8,000</span>
+        <span id="goalPercent">0%</span>
+      </div>
+      <div class="progress"><div class="bar" id="bar"></div></div>
+    </div>
+
+    <div class="grid">
+      <div class="card metric"><div class="k">Distance</div><div class="v" id="distance">0.00 km</div></div>
+      <div class="card metric"><div class="k">Calories</div><div class="v" id="calories">0</div></div>
+      <div class="card metric"><div class="k">Remaining</div><div class="v" id="remaining">8000</div></div>
+    </div>
+
+    <div class="controls">
+      <button class="start" id="startBtn">Start Auto Counting</button>
+      <button class="stop" id="stopBtn">Stop Auto Counting</button>
+      <button class="manual" id="manualBtn">Add 1 Step</button>
+      <button class="reset" id="resetBtn">Reset Today</button>
+      <button class="install" id="installBtn" hidden>Install App</button>
+    </div>
+
+    <div class="card section">
+      <h2>Settings</h2>
+      <div class="row">
+        <label for="goalInput">Daily goal</label>
+        <input id="goalInput" type="number" min="100" step="100" value="8000">
+      </div>
+      <div class="row">
+        <label for="stepLengthInput">Average step length in meters</label>
+        <input id="stepLengthInput" type="number" min="0.2" max="1.5" step="0.01" value="0.75">
+      </div>
+      <div class="row">
+        <label for="caloriesInput">Calories burned per step</label>
+        <input id="caloriesInput" type="number" min="0.01" max="0.2" step="0.001" value="0.04">
+      </div>
+      <div class="status" id="status">Auto counting uses your phone's motion sensor when the browser supports it. Install works after uploading these files to a secure host such as GitHub Pages, Netlify, or your own HTTPS website.</div>
+    </div>
+
+    <div class="card section">
+      <h2>Weekly History</h2>
+      <canvas id="chart" width="400" height="220"></canvas>
+    </div>
+
+    <div class="card section">
+      <h2>Past 7 Days</h2>
+      <div class="history-list" id="historyList"></div>
+    </div>
+
+    <div class="footer">
+      NG Stride stores data in your browser on the same device. It resets today’s count automatically each new day and keeps a 7-day history.
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "ng_stride_v1";
+    const DEFAULTS = {
+      currentDate: "",
+      stepsToday: 0,
+      goal: 8000,
+      stepLength: 0.75,
+      caloriesPerStep: 0.04,
+      history: {}
+    };
+
+    let state = loadState();
+    let autoMode = false;
+    let lastPeakTime = 0;
+    let recentMagnitudes = [];
+    let deferredPrompt = null;
+
+    const stepsEl = document.getElementById("steps");
+    const distanceEl = document.getElementById("distance");
+    const caloriesEl = document.getElementById("calories");
+    const remainingEl = document.getElementById("remaining");
+    const goalTextEl = document.getElementById("goalText");
+    const goalPercentEl = document.getElementById("goalPercent");
+    const barEl = document.getElementById("bar");
+    const todayLabelEl = document.getElementById("todayLabel");
+    const statusEl = document.getElementById("status");
+    const historyListEl = document.getElementById("historyList");
+
+    const goalInput = document.getElementById("goalInput");
+    const stepLengthInput = document.getElementById("stepLengthInput");
+    const caloriesInput = document.getElementById("caloriesInput");
+    const installBtn = document.getElementById("installBtn");
+
+    function todayKey() {
+      const d = new Date();
+      return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+    }
+
+    function formatDayLabel(dateStr) {
+      const d = new Date(dateStr + "T00:00:00");
+      return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    }
+
+    function loadState() {
+      try {
+        return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}) };
+      } catch {
+        return { ...DEFAULTS };
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function rollDayIfNeeded() {
+      const t = todayKey();
+      if (!state.currentDate) state.currentDate = t;
+      if (state.currentDate !== t) {
+        state.history[state.currentDate] = Number(state.stepsToday || 0);
+        pruneHistory();
+        state.currentDate = t;
+        state.stepsToday = 0;
+        saveState();
+      }
+    }
+
+    function pruneHistory() {
+      const keys = Object.keys(state.history).sort();
+      while (keys.length > 14) {
+        const k = keys.shift();
+        delete state.history[k];
+      }
+    }
+
+    function getSevenDays() {
+      const out = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const key = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+        let steps = 0;
+        if (key === state.currentDate) steps = Number(state.stepsToday || 0);
+        else steps = Number(state.history[key] || 0);
+        out.push({ key, steps });
+      }
+      return out;
+    }
+
+    function renderHistoryList(days) {
+      historyListEl.innerHTML = "";
+      days.slice().reverse().forEach(d => {
+        const item = document.createElement("div");
+        item.className = "history-item";
+        item.innerHTML = '<div class="day">' + formatDayLabel(d.key) + '<small>' + d.key + '</small></div><div class="value">' + Number(d.steps).toLocaleString() + '</div>';
+        historyListEl.appendChild(item);
+      });
+    }
+
+    function drawChart(days) {
+      const canvas = document.getElementById("chart");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0,0,w,h);
+
+      ctx.fillStyle = "#0a1020";
+      ctx.fillRect(0,0,w,h);
+
+      const left = 36, right = 14, top = 16, bottom = 34;
+      const cw = w - left - right;
+      const ch = h - top - bottom;
+
+      const maxVal = Math.max(Number(state.goal || 8000), ...days.map(d => d.steps), 1000);
+
+      ctx.strokeStyle = "#243041";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = top + (ch * i / 4);
+        ctx.beginPath();
+        ctx.moveTo(left, y);
+        ctx.lineTo(w - right, y);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "12px Arial";
+      for (let i = 0; i <= 4; i++) {
+        const val = Math.round(maxVal * (4 - i) / 4);
+        const y = top + (ch * i / 4) + 4;
+        ctx.fillText(String(val), 4, y);
+      }
+
+      const barW = cw / days.length * 0.58;
+      days.forEach((d, i) => {
+        const x = left + (cw / days.length) * i + (cw / days.length - barW)/2;
+        const bh = Math.max(2, (d.steps / maxVal) * ch);
+        const y = top + ch - bh;
+
+        const grad = ctx.createLinearGradient(0, y, 0, y + bh);
+        grad.addColorStop(0, "#38bdf8");
+        grad.addColorStop(1, "#22c55e");
+        ctx.fillStyle = grad;
+        roundRect(ctx, x, y, barW, bh, 8, true, false);
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "11px Arial";
+        const label = new Date(d.key + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" }).slice(0,1);
+        ctx.fillText(label, x + barW/2 - 3, h - 12);
+      });
+
+      const goalY = top + ch - (Number(state.goal || 8000) / maxVal) * ch;
+      ctx.strokeStyle = "#f59e0b";
+      ctx.setLineDash([6,4]);
+      ctx.beginPath();
+      ctx.moveTo(left, goalY);
+      ctx.lineTo(w-right, goalY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillText("Goal", w - 42, goalY - 6);
+    }
+
+    function roundRect(ctx, x, y, width, height, radius, fill, stroke) {
+      if (typeof radius === 'number') radius = {tl: radius, tr: radius, br: radius, bl: radius};
+      ctx.beginPath();
+      ctx.moveTo(x + radius.tl, y);
+      ctx.lineTo(x + width - radius.tr, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius.tr);
+      ctx.lineTo(x + width, y + height - radius.br);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius.br, y + height);
+      ctx.lineTo(x + radius.bl, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius.bl);
+      ctx.lineTo(x, y + radius.tl);
+      ctx.quadraticCurveTo(x, y, x + radius.tl, y);
+      ctx.closePath();
+      if (fill) ctx.fill();
+      if (stroke) ctx.stroke();
+    }
+
+    function render() {
+      rollDayIfNeeded();
+
+      goalInput.value = state.goal;
+      stepLengthInput.value = state.stepLength;
+      caloriesInput.value = state.caloriesPerStep;
+
+      const steps = Number(state.stepsToday || 0);
+      const goal = Math.max(100, Number(state.goal || 8000));
+      const distance = (steps * Number(state.stepLength || 0.75)) / 1000;
+      const calories = Math.round(steps * Number(state.caloriesPerStep || 0.04));
+      const remaining = Math.max(0, goal - steps);
+      const percent = Math.min(100, Math.round(steps / goal * 100));
+
+      todayLabelEl.textContent = formatDayLabel(todayKey());
+      stepsEl.textContent = steps.toLocaleString();
+      distanceEl.textContent = distance.toFixed(2) + " km";
+      caloriesEl.textContent = calories.toLocaleString();
+      remainingEl.textContent = remaining.toLocaleString();
+      goalTextEl.textContent = "Goal: " + goal.toLocaleString();
+      goalPercentEl.textContent = percent + "%";
+      barEl.style.width = percent + "%";
+
+      const days = getSevenDays();
+      renderHistoryList(days);
+      drawChart(days);
+
+      saveState();
+    }
+
+    function setStatus(text) {
+      statusEl.textContent = text;
+    }
+
+    function updateSettings() {
+      state.goal = Math.max(100, Number(goalInput.value || 8000));
+      state.stepLength = Math.max(0.2, Number(stepLengthInput.value || 0.75));
+      state.caloriesPerStep = Math.max(0.01, Number(caloriesInput.value || 0.04));
+      render();
+    }
+
+    function addStep(n=1) {
+      rollDayIfNeeded();
+      state.stepsToday = Math.max(0, Number(state.stepsToday || 0) + n);
+      render();
+    }
+
+    function resetToday() {
+      state.stepsToday = 0;
+      state.currentDate = todayKey();
+      render();
+    }
+
+    function handleMotion(event) {
+      const acc = event.accelerationIncludingGravity || event.acceleration;
+      if (!acc) return;
+      const x = acc.x || 0, y = acc.y || 0, z = acc.z || 0;
+      const mag = Math.sqrt(x*x + y*y + z*z);
+
+      recentMagnitudes.push(mag);
+      if (recentMagnitudes.length > 8) recentMagnitudes.shift();
+      const avg = recentMagnitudes.reduce((a,b)=>a+b,0)/recentMagnitudes.length;
+      const diff = Math.abs(mag - avg);
+      const now = Date.now();
+
+      if (diff > 1.25 && now - lastPeakTime > 350) {
+        addStep(1);
+        lastPeakTime = now;
+      }
+    }
+
+    function stopAuto() {
+      if (autoMode) {
+        window.removeEventListener("devicemotion", handleMotion);
+        autoMode = false;
+        setStatus("Auto counting stopped.");
+      }
+    }
+
+    async function startAuto() {
+      try {
+        if (!("DeviceMotionEvent" in window)) {
+          setStatus("This device or browser does not support motion sensors. Manual mode still works.");
+          return;
+        }
+        if (typeof DeviceMotionEvent.requestPermission === "function") {
+          const permission = await DeviceMotionEvent.requestPermission();
+          if (permission !== "granted") {
+            setStatus("Motion access was not granted.");
+            return;
+          }
+        }
+        stopAuto();
+        recentMagnitudes = [];
+        lastPeakTime = 0;
+        window.addEventListener("devicemotion", handleMotion);
+        autoMode = true;
+        setStatus("Auto counting is active. Keep your phone with you while walking.");
+      } catch (e) {
+        setStatus("Unable to start auto counting on this browser.");
+      }
+    }
+
+    document.getElementById("startBtn").addEventListener("click", startAuto);
+    document.getElementById("stopBtn").addEventListener("click", stopAuto);
+    document.getElementById("manualBtn").addEventListener("click", ()=>addStep(1));
+    document.getElementById("resetBtn").addEventListener("click", resetToday);
+    goalInput.addEventListener("input", updateSettings);
+    stepLengthInput.addEventListener("input", updateSettings);
+    caloriesInput.addEventListener("input", updateSettings);
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.hidden = false;
+      setStatus("This app can be installed. Tap Install App.");
+    });
+
+    installBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.hidden = true;
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    state.currentDate = state.currentDate || todayKey();
+    render();
+    setInterval(render, 60000);
+  </script>
+</body>
+</html>

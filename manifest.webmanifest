@@ -1,0 +1,21 @@
+{
+  "name": "NG Stride",
+  "short_name": "NG Stride",
+  "description": "Dark theme step counter with goal tracking and weekly history",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#050816",
+  "theme_color": "#0b1220",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
